@@ -1,0 +1,21 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "qrforge"
+version = "0.1.0"
+description = "QR codes built for AI agents. CLI, Python API and MCP server."
+readme = "README.md"
+license = {text = "MIT"}
+authors = [{name = "Alfredo Ramos"}]
+requires-python = ">=3.10"
+dependencies = [
+    "qrcode[pil]>=8",
+]
+
+[project.scripts]
+qrforge = "qrforge.cli:main"
+
+[tool.setuptools.packages.find]
+include = ["qrforge*"]
