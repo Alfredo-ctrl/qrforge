@@ -7,7 +7,7 @@ It makes QR codes from text, URLs or Wi-Fi logins, with qrcode and Pillow, so in
 ## Install
 
 ```sh
-pip install qrforge
+pip install git+https://github.com/Alfredo-ctrl/qrforge.git
 ```
 
 ## Use it from the terminal
