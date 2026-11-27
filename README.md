@@ -1,8 +1,8 @@
 # qrforge
 
-QR codes for AI agents. No GUI, no account, no vendor lock-in: a CLI, a Python API and an MCP server that any agent can drive — Muse, Antigravity, Codex, Claude Code, or a local model.
+Make QR codes from text, URLs or Wi-Fi logins — PNG or SVG.
 
-It makes QR codes from text, URLs or Wi-Fi logins, with qrcode and Pillow, so install the package and you are set.
+It makes QR codes with qrcode and Pillow.
 
 ## Install
 
@@ -14,12 +14,14 @@ pip install git+https://github.com/Alfredo-ctrl/qrforge.git
 
 ```sh
 # a QR code for a link, PNG or SVG
-qrforge make "https://github.com/Alfredo-ctrl/slideforge" -o link.png
+qrforge make "https://example.com" -o link.png
 qrforge make "https://example.com" -o link.svg --level H
 
 # a QR code for a Wi-Fi network (scan it and you join)
-qrforge wifi --ssid "MiCasa" --password "secreto123" -o wifi.png
+qrforge wifi --ssid "MiCasa" --password "<tu-contraseña>" -o wifi.png
 qrforge wifi --ssid "Cafe" --security nopass -o cafe.png
+
+The password can also come from `QRFORGE_WIFI_PASSWORD` instead of `--password`, so it stays out of shell history.
 
 # file info
 qrforge describe -i link.png
@@ -33,15 +35,29 @@ Error correction: `L` (7%), `M` (15%), `Q` (25%), `H` (30%). Higher levels survi
 from qrforge import make_qr, make_wifi_qr, describe, wifi_string
 
 make_qr("https://example.com", "link.png", level="H")
-make_wifi_qr("MiCasa", "secreto123", "wifi.png")
-wifi_string("MiCasa", "secreto123")  # 'WIFI:T:WPA;S:MiCasa;P:secreto123;H:false;;'
+make_wifi_qr("MiCasa", "<tu-contraseña>", "wifi.png")
+wifi_string("MiCasa", "<tu-contraseña>")  # 'WIFI:T:WPA;S:MiCasa;P:<tu-contraseña>;H:false;;'
 describe("link.png")  # format, width, height, size
 ```
 
 ## MCP server
 
+Any MCP client can use qrforge as tools:
+
 ```sh
 qrforge mcp
 ```
 
-Tools: `make_qr`, `make_wifi_qr`, `describe_qr`.
+It speaks MCP over stdio and exposes `make_qr`, `make_wifi_qr`, `describe_qr`. Example client config:
+
+```json
+{
+  "mcpServers": {
+    "qrforge": {"command": "qrforge", "args": ["mcp"]}
+  }
+}
+```
+
+## License
+
+See [LICENSE](LICENSE).
