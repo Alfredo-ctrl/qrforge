@@ -25,7 +25,7 @@ class TestQrforge(unittest.TestCase):
         self.assertEqual(info["format"], "png")
         self.assertEqual(info["width"], info["height"])
         self.assertGreater(info["size_bytes"], 500)
-        self.assertEqual(info["text"], "https://example.com")
+        self.assertNotIn("text", info)
 
     def test_make_svg(self):
         info = make_qr("https://example.com", self.out("link.svg"))
@@ -60,12 +60,16 @@ class TestQrforge(unittest.TestCase):
             make_qr("hello", self.out("bad.jpg"))
 
     def test_wifi_string(self):
-        self.assertEqual(wifi_string("MiCasa", "secreto123"),
-                         "WIFI:T:WPA;S:MiCasa;P:secreto123;H:false;;")
+        self.assertEqual(wifi_string("MiCasa", "<tu-contraseña>"),
+                         "WIFI:T:WPA;S:MiCasa;P:<tu-contraseña>;H:false;;")
         self.assertEqual(wifi_string("Cafe", security="nopass"),
                          "WIFI:T:nopass;S:Cafe;H:false;;")
         self.assertEqual(wifi_string("Casa", "clave", hidden=True),
                          "WIFI:T:WPA;S:Casa;P:clave;H:true;;")
+
+    def test_wifi_string_escapes(self):
+        self.assertEqual(wifi_string("Mi;Casa", "a:b,c\\d"),
+                         "WIFI:T:WPA;S:Mi\\;Casa;P:a\\:b\\,c\\\\d;H:false;;")
 
     def test_wifi_string_errors(self):
         with self.assertRaises(ValueError):
@@ -76,15 +80,22 @@ class TestQrforge(unittest.TestCase):
             wifi_string("Casa", "clave", security="WPA2")
 
     def test_make_wifi_qr(self):
-        info = make_wifi_qr("MiCasa", "secreto123", self.out("wifi.png"))
+        info = make_wifi_qr("MiCasa", "<tu-contraseña>", self.out("wifi.png"))
         self.assertEqual(info["format"], "png")
-        self.assertEqual(info["text"], "WIFI:T:WPA;S:MiCasa;P:secreto123;H:false;;")
+        self.assertNotIn("text", info)
 
     def test_describe(self):
         make_qr("hello", self.out("d.png"))
         info = describe(self.out("d.png"))
         self.assertEqual(info["format"], "png")
         self.assertGreater(info["width"], 100)
+
+    def test_describe_rejects_plain_svg(self):
+        path = self.out("plain.svg")
+        with open(path, "w", encoding="utf-8") as f:
+            f.write('<svg xmlns="http://www.w3.org/2000/svg"><circle cx="5" cy="5" r="5"/></svg>')
+        with self.assertRaises(ValueError):
+            describe(path)
 
     def test_describe_missing(self):
         with self.assertRaises(ValueError):
@@ -104,7 +115,18 @@ class TestQrforge(unittest.TestCase):
         env = dict(os.environ, PYTHONPATH=os.path.join(os.path.dirname(__file__), ".."))
         r = subprocess.run(
             [sys.executable, "-m", "qrforge.cli", "wifi", "--ssid", "MiCasa",
-             "--password", "secreto123", "-o", self.out("cli-wifi.png")],
+             "--password", "<tu-contraseña>", "-o", self.out("cli-wifi.png")],
+            capture_output=True, text=True, env=env,
+        )
+        self.assertEqual(r.returncode, 0, r.stderr)
+        self.assertEqual(json.loads(r.stdout)["format"], "png")
+
+    def test_cli_wifi_password_from_env(self):
+        env = dict(os.environ, PYTHONPATH=os.path.join(os.path.dirname(__file__), ".."),
+                   QRFORGE_WIFI_PASSWORD="<tu-contraseña>")
+        r = subprocess.run(
+            [sys.executable, "-m", "qrforge.cli", "wifi", "--ssid", "MiCasa",
+             "-o", self.out("env-wifi.png")],
             capture_output=True, text=True, env=env,
         )
         self.assertEqual(r.returncode, 0, r.stderr)
