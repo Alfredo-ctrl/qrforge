@@ -1,18 +1,19 @@
-"""qrforge command line. Built for agents: JSON in, JSON out."""
+"""qrforge command line. JSON in, JSON out."""
 
 import argparse
 import json
+import os
 import sys
 
 from . import __version__, describe, make_qr, make_wifi_qr
 
 
-def _fail(msg):
+def _exit_error(msg):
     print(json.dumps({"error": msg}), file=sys.stderr)
     raise SystemExit(1)
 
 
-def _ok(payload):
+def _print_result(payload):
     print(json.dumps(payload))
 
 
@@ -20,25 +21,26 @@ def cmd_make(args):
     try:
         result = make_qr(args.text, args.output, args.level, args.box_size, args.border, args.fg, args.bg)
     except ValueError as e:
-        _fail(str(e))
-    _ok(result)
+        _exit_error(str(e))
+    _print_result(result)
 
 
 def cmd_wifi(args):
     try:
-        result = make_wifi_qr(args.ssid, args.password, args.output, args.security, args.hidden,
+        password = args.password or os.environ.get("QRFORGE_WIFI_PASSWORD", "")
+        result = make_wifi_qr(args.ssid, password, args.output, args.security, args.hidden,
                               level=args.level, box_size=args.box_size, border=args.border)
     except ValueError as e:
-        _fail(str(e))
-    _ok(result)
+        _exit_error(str(e))
+    _print_result(result)
 
 
 def cmd_describe(args):
     try:
         result = describe(args.input)
     except ValueError as e:
-        _fail(str(e))
-    _ok(result)
+        _exit_error(str(e))
+    _print_result(result)
 
 
 def cmd_mcp(args):
@@ -48,7 +50,7 @@ def cmd_mcp(args):
 
 
 def main(argv=None):
-    parser = argparse.ArgumentParser(prog="qrforge", description="QR codes for AI agents.")
+    parser = argparse.ArgumentParser(prog="qrforge", description="Make QR codes from text, URLs or Wi-Fi logins.")
     parser.add_argument("--version", action="version", version=f"%(prog)s {__version__}")
     sub = parser.add_subparsers(dest="command", required=True)
 
@@ -64,7 +66,7 @@ def main(argv=None):
 
     p_wifi = sub.add_parser("wifi", help="Make a QR code for a Wi-Fi network.")
     p_wifi.add_argument("--ssid", required=True, help="Network name")
-    p_wifi.add_argument("--password", default="", help="Network password (not needed for open networks)")
+    p_wifi.add_argument("--password", default="", help="Network password (or set QRFORGE_WIFI_PASSWORD; not needed for open networks)")
     p_wifi.add_argument("--security", default="WPA", help="WPA, WEP or nopass (default WPA)")
     p_wifi.add_argument("--hidden", action="store_true", help="Hidden network")
     p_wifi.add_argument("-o", "--output", required=True, help="Output .png or .svg path")

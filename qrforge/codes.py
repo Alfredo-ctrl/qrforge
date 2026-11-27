@@ -15,12 +15,17 @@ def _qr(text, level, box_size, border):
         raise ValueError("level has to be L, M, Q or H")
     if not isinstance(box_size, int) or isinstance(box_size, bool) or not 1 <= box_size <= 40:
         raise ValueError("box_size has to be a whole number between 1 and 40")
-    if not isinstance(border, int) or isinstance(border, bool) or border < 0:
-        raise ValueError("border has to be 0 or more")
+    if not isinstance(border, int) or isinstance(border, bool) or not 0 <= border <= 40:
+        raise ValueError("border has to be a whole number between 0 and 40")
     qr = qrcode.QRCode(error_correction=_LEVELS[level], box_size=box_size, border=border)
     qr.add_data(text)
     qr.make(fit=True)
     return qr
+
+
+def _escape_wifi(value):
+    return (value.replace("\\", "\\\\").replace(";", "\\;").replace(",", "\\,")
+            .replace(":", "\\:").replace('"', '\\"'))
 
 
 def wifi_string(ssid, password="", security="WPA", hidden=False):
@@ -28,11 +33,12 @@ def wifi_string(ssid, password="", security="WPA", hidden=False):
         raise ValueError("wifi needs an 'ssid'")
     if security not in ("WPA", "WEP", "nopass"):
         raise ValueError("security has to be WPA, WEP or nopass")
+    ssid = _escape_wifi(ssid)
     if security == "nopass":
         return f"WIFI:T:nopass;S:{ssid};H:{str(hidden).lower()};;"
     if not password:
         raise ValueError("wifi with WPA or WEP needs a password")
-    return f"WIFI:T:{security};S:{ssid};P:{password};H:{str(hidden).lower()};;"
+    return f"WIFI:T:{security};S:{ssid};P:{_escape_wifi(password)};H:{str(hidden).lower()};;"
 
 
 def make_qr(text, output, level="M", box_size=10, border=4, fg="black", bg="white"):
@@ -50,7 +56,6 @@ def make_qr(text, output, level="M", box_size=10, border=4, fg="black", bg="whit
         img.save(output)
     info = describe(output)
     info["output"] = output
-    info["text"] = text
     return info
 
 
@@ -65,8 +70,8 @@ def describe(path):
     if ext == ".svg":
         with open(path, encoding="utf-8") as f:
             head = f.read(500)
-        if "<svg" not in head:
-            raise ValueError("that .svg doesn't look like a QR code")
+        if "<svg" not in head or "<svg:rect" not in head:
+            raise ValueError("that .svg doesn't look like a QR code (qrcode saves one rect per module)")
         return {"format": "svg", "size_bytes": os.path.getsize(path)}
     if ext == ".png":
         from PIL import Image

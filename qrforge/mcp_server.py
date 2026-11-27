@@ -1,4 +1,4 @@
-"""Minimal MCP server over stdio. No dependencies, plain JSON-RPC.
+"""MCP server over stdio. Hand-rolled JSON-RPC, no MCP SDK.
 
 Tools: make_qr, make_wifi_qr, describe_qr.
 """
@@ -53,19 +53,19 @@ TOOLS = [
 ]
 
 
-def _text(payload):
+def _text_result(payload):
     return {"content": [{"type": "text", "text": json.dumps(payload)}]}
 
 
-def _call(name, args):
+def _dispatch_tool(name, args):
     if name == "describe_qr":
-        return _text(describe(args["input"]))
+        return _text_result(describe(args["input"]))
     if name == "make_qr":
-        return _text(make_qr(args["text"], args["output"], args.get("level", "M"),
+        return _text_result(make_qr(args["text"], args["output"], args.get("level", "M"),
                              args.get("box_size", 10), args.get("border", 4),
                              args.get("fg", "black"), args.get("bg", "white")))
     if name == "make_wifi_qr":
-        return _text(make_wifi_qr(args["ssid"], args.get("password", ""), args["output"],
+        return _text_result(make_wifi_qr(args["ssid"], args.get("password", ""), args["output"],
                                   args.get("security", "WPA"), args.get("hidden", False)))
     raise ValueError(f"unknown tool '{name}'")
 
@@ -96,7 +96,7 @@ def run():
             resp = {"result": {"tools": TOOLS}}
         elif method == "tools/call":
             try:
-                resp = {"result": _call(req["params"]["name"], req["params"].get("arguments", {}))}
+                resp = {"result": _dispatch_tool(req["params"]["name"], req["params"].get("arguments", {}))}
             except Exception as e:
                 resp = {"result": {"content": [{"type": "text", "text": json.dumps({"error": str(e)})}], "isError": True}}
         else:
